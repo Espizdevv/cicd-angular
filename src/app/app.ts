@@ -1,5 +1,5 @@
 import { Component, signal } from '@angular/core';
-isport { RouterOutlet } from '@angular/router';
+import { RouterOutlet } from '@angular/router';
 
 @Component({
   imports: [RouterOutlet],
