@@ -1,0 +1,57 @@
+name: Angular CI/CD
+
+# on: define CUÁNDO se ejecuta el workflow
+on:
+  pull_request:          # CI: en cada PR contra main
+    branches: [main]
+  push:                  # CD: cuando el código llega a main
+    branches: [main]
+
+jobs:
+  # Job de CI: compila el proyecto (y sube el artefacto solo en push)
+  build:
+    runs-on: ubuntu-latest
+    # permissions: mínimos permisos necesarios (solo leer el código)
+    permissions:
+      contents: read
+    steps:
+      - name: Descargar código
+        uses: actions/checkout@v4
+
+      - name: Instalar Node
+        uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+
+      - name: Instalar dependencias
+        run: npm ci
+
+      - name: Compilar Angular
+        run: npx ng build --base-href /cicd-angular/
+
+      # if: solo se sube el artefacto en push (en una PR no se publica nada)
+      - name: Subir artefacto de Pages
+        if: github.event_name == 'push'
+        uses: actions/upload-pages-artifact@v3
+        with:
+          path: dist/cicd-angular/browser
+
+  # Job de CD: despliega en GitHub Pages
+  deploy:
+    # needs: espera a que build termine correctamente
+    needs: build
+    # if: solo se ejecuta en push a main, nunca en PRs
+    if: github.event_name == 'push' && github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    # permissions: necesarios para publicar en Pages
+    permissions:
+      pages: write
+      id-token: write
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    steps:
+      - name: Desplegar en GitHub Pages
+        id: deployment
+        uses: actions/deploy-pages@v4
